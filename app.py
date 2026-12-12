@@ -563,12 +563,13 @@ st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
 html, body, [class*="css"], .stMarkdown, .stText, button, input, label {font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;}
-.block-container {padding-top: 1.6rem; max-width: 1280px;}
+/* 上方留白要大於 Streamlit 固定在頂端的工具列（約 3.75rem），標題才不會被蓋住 */
+.block-container, [data-testid="stMainBlockContainer"] {padding-top: 4.75rem !important; max-width: 1280px;}
 /* 頁首 */
-.topbar {display: flex; align-items: center; gap: .9rem; margin-bottom: .9rem;}
+.topbar {display: flex; align-items: center; gap: .9rem; margin: .2rem 0 .9rem; overflow: visible;}
 .logo {width: 3rem; height: 3rem; border-radius: 14px; display: flex; align-items: center; justify-content: center;
        font-size: 1.6rem; background: linear-gradient(135deg, #14b8a6, #0e7490); box-shadow: 0 6px 16px rgba(14,116,144,.25);}
-.topbar h1 {font-size: 1.7rem; font-weight: 700; margin: 0; padding: 0; color: #12312f; line-height: 1.25;}
+.topbar h1 {font-size: 1.7rem; font-weight: 700; margin: 0; padding: .1rem 0 0; color: #12312f; line-height: 1.35;}
 .topbar .sub {color: #5b6670; font-size: .92rem; margin-top: .1rem;}
 .badge {display: inline-block; font-size: .75rem; padding: .1rem .55rem; border-radius: 999px; margin-left: .35rem;
         background: #e6f4f1; color: #0f766e; font-weight: 500; vertical-align: middle;}
@@ -605,7 +606,8 @@ html, body, [class*="css"], .stMarkdown, .stText, button, input, label {font-fam
 [data-testid="stSidebar"] h2 {font-size: 1.05rem; color: #0f766e; margin-top: .4rem;}
 [data-testid="stSidebar"] h3 {font-size: .95rem;}
 .foot {text-align: center; color: #94a3b8; font-size: .8rem; margin-top: 1.5rem;}
-@media (max-width: 640px) {.hero {flex-direction: column; align-items: flex-start;} .topbar h1 {font-size: 1.35rem;}}
+@media (max-width: 640px) {.hero {flex-direction: column; align-items: flex-start;} .topbar h1 {font-size: 1.35rem;}
+  .block-container, [data-testid="stMainBlockContainer"] {padding-top: 4.25rem !important;} .logo {width: 2.6rem; height: 2.6rem;}}
 .hero .tag {font-size: .85rem; opacity: .85; letter-spacing: .05em;}
 .hero .name {font-size: 1.9rem; font-weight: 700; line-height: 1.3;}
 .hero .why {font-size: 1rem; margin-top: .35rem; line-height: 1.6;}
