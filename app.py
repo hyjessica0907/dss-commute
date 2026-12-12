@@ -14,7 +14,8 @@ import math
 import os
 import random
 import zlib
-from datetime import datetime
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import folium
 import pandas as pd
@@ -499,6 +500,45 @@ def ahp_worst_pair(m, w):
     return i, j, idx
 
 
+# ---------- 方案比較雷達圖、出發時間 ----------
+RADAR_COLOR = ["#0f766e", "#f59e0b", "#6366f1"]
+
+
+def radar_svg(rows, size=320):
+    """把方案的五個標準化分數（越外圈越好）畫成雷達圖，回傳 SVG 字串。"""
+    n, cx, cy, rad = len(CRIT), size / 2, size / 2 + 4, size / 2 - 52
+
+    def pt(j, v):
+        a = -math.pi / 2 + 2 * math.pi * j / n
+        return cx + rad * v * math.cos(a), cy + rad * v * math.sin(a)
+
+    out = [f'<svg viewBox="0 0 {size} {size + 8}" width="100%" style="max-width:{size + 60}px;display:block;margin:auto" '
+           f'xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans TC, sans-serif">']
+    for lv in (0.25, 0.5, 0.75, 1):
+        poly = " ".join(f"{x:.1f},{y:.1f}" for x, y in (pt(j, lv) for j in range(n)))
+        out.append(f'<polygon points="{poly}" fill="none" stroke="#e2e8f0" stroke-width="1"/>')
+    for j, (_, name) in enumerate(CRIT):
+        x, y = pt(j, 1)
+        out.append(f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{x:.1f}" y2="{y:.1f}" stroke="#e2e8f0"/>')
+        lx, ly = pt(j, 1.2)
+        anchor = "middle" if abs(lx - cx) < 8 else ("start" if lx > cx else "end")
+        out.append(f'<text x="{lx:.1f}" y="{ly + 5:.1f}" text-anchor="{anchor}" font-size="13" fill="#475569">{name}</text>')
+    for r, color in zip(rows, RADAR_COLOR):
+        vals = [min(max(r["s" + k], 0), 1) for k, _ in CRIT]
+        poly = " ".join(f"{x:.1f},{y:.1f}" for x, y in (pt(j, v) for j, v in enumerate(vals)))
+        out.append(f'<polygon points="{poly}" fill="{color}" fill-opacity=".14" stroke="{color}" stroke-width="2.2"/>')
+        for j, v in enumerate(vals):
+            x, y = pt(j, v)
+            out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="{color}"/>')
+    out.append("</svg>")
+    return "".join(out)
+
+
+def latest_departure(arrive, minutes):
+    """想在 arrive（datetime）抵達、路程 minutes 分鐘：最晚出發時間。"""
+    return arrive - timedelta(minutes=minutes)
+
+
 def phrase(k, a, b):
     """a 比 b 好的地方。"""
     if k == "T":
@@ -905,6 +945,45 @@ with right:
     st.markdown('<div class="legend">' + "".join(chip(k, MODE[k][0]) for k in MODE) +
                 '<span style="color:#5b6670;font-size:.8rem">　步行為虛線，捷運以站與站直線連接。地圖 © OpenStreetMap 貢獻者</span></div>',
                 unsafe_allow_html=True)
+
+# ---- 方案比較雷達圖＋幾點要出門 ----
+TPE = ZoneInfo("Asia/Taipei")
+now_tpe = datetime.now(TPE).replace(second=0, microsecond=0, tzinfo=None)
+if "arrive_t" not in ss:   # 預設：40 分鐘後，取到 5 分鐘
+    t0 = now_tpe + timedelta(minutes=40)
+    ss.arrive_t = (t0 + timedelta(minutes=(5 - t0.minute % 5) % 5)).time()
+g1, g2 = st.columns([1, 1], gap="large")
+with g1:
+    with st.container(border=True):
+        top3 = [r for r in rank if r["ok"]][:3] or rank[:3]
+        st.markdown("**方案比較雷達圖**")
+        st.caption("五個準則的標準化分數，越靠外圈越好（前三名）")
+        st.markdown(radar_svg(top3), unsafe_allow_html=True)
+        st.markdown('<div class="wlab" style="justify-content:center">' + "".join(
+            f'<span><i style="background:{RADAR_COLOR[n]}"></i>{n + 1}. {r["name"]}</span>' for n, r in enumerate(top3)) + "</div>",
+            unsafe_allow_html=True)
+with g2:
+    with st.container(border=True):
+        st.markdown("**幾點要出門**")
+        arrive_t = st.time_input("想幾點到", key="arrive_t", step=300)
+        arrive = datetime.combine(now_tpe.date(), arrive_t)
+        if arrive < now_tpe - timedelta(hours=1):   # 選的時間比現在早很多，當成明天
+            arrive += timedelta(days=1)
+        rows = []
+        for r in rank:
+            if not r["ok"]:
+                continue
+            dep = latest_departure(arrive, r["T"])
+            left_min = int((dep - now_tpe).total_seconds() // 60)
+            state = "來不及了" if left_min < 0 else ("現在就出門" if left_min <= 5 else f"還有 {left_min} 分鐘")
+            rows.append({"方案": r["name"], "最晚出發": f"{dep:%H:%M}", "路程(分)": r["T"], "狀態": state})
+        if rows:
+            st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+            first = rows[0]
+            st.caption(f"現在 {now_tpe:%H:%M}（台北時間）。搭推薦的「{first['方案']}」最晚 {first['最晚出發']} 出門。"
+                       "公車等車時間是用現在的預估到站時間算的，時間差越久越不準，建議多留幾分鐘。")
+        else:
+            st.info("目前沒有可行方案，無法推算出發時間。")
 
 # ---- 分數怎麼算 ----
 with st.expander("📊 分數怎麼算：各準則貢獻、推薦穩定度與完整數據"):

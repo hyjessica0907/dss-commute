@@ -114,6 +114,18 @@ def test_ahp_equal_and_inconsistent():
     assert (i, j) in [(0, 1), (1, 2), (0, 2)]
     assert M["ahp_label"]("時間", "費用", 0) == "時間 絕對重要" and M["ahp_label"]("時間", "費用", 8) == "費用 絕對重要"
 
+def test_radar_and_departure():
+    rows = [dict(sT=1, sC=0.5, sW=0.2, sN=1, sR=0.9), dict(sT=0.3, sC=1, sW=1, sN=0, sR=1.2)]
+    svg = M["radar_svg"](rows)
+    assert svg.startswith("<svg") and svg.endswith("</svg>")
+    assert svg.count('fill-opacity=".14"') == 2            # 每個方案一個多邊形
+    assert all(name in svg for _, name in M["CRIT"])       # 五個準則名稱都有標
+    from datetime import datetime
+    dep = M["latest_departure"](datetime(2026, 12, 14, 9, 0), 35)
+    assert (dep.hour, dep.minute) == (8, 25)
+    dep = M["latest_departure"](datetime(2026, 12, 14, 0, 10), 25)   # 跨過午夜
+    assert (dep.day, dep.hour, dep.minute) == (13, 23, 45)
+
 def run(o=None, d=None, mode=None, press=None, wx=None):
     at = AppTest.from_file(APP, default_timeout=60)
     at.run()
@@ -147,9 +159,22 @@ def test_app_ahp_mode():
     hero = [m.value for m in at.markdown if 'class="hero' in m.value]
     assert hero and "推薦「" in hero[0]
 
+def test_app_radar_and_departure():
+    from datetime import time
+    at = run(o="政治大學", d="台北車站")
+    assert any("<svg" in m.value for m in at.markdown)
+    at.time_input(key="arrive_t").set_value(time(23, 55)).run()
+    assert not at.exception
+    df = next(d.value for d in at.dataframe if "最晚出發" in d.value.columns)
+    hero = [m.value for m in at.markdown if 'class="hero' in m.value][0]
+    assert len(df) >= 1 and df.iloc[0]["方案"] in hero    # 第一列就是推薦方案
+    t = df.iloc[0]["路程(分)"]
+    h, m_ = map(int, df.iloc[0]["最晚出發"].split(":"))
+    assert (23 * 60 + 55 - t) % (24 * 60) == h * 60 + m_
+
 def test_app_no_bike_scenario():
     at = run(o="臺灣師範大學", d="臺灣大學", press="情境：起點沒車")
-    df = at.dataframe[0].value
+    df = next(d.value for d in at.dataframe if "可行" in d.value.columns)
     assert (df[df["方案"] == "YouBike"]["可行"] == "✗").all()
     assert df.iloc[0]["方案"] != "YouBike"
 

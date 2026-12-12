@@ -3,3 +3,4 @@ folium>=0.17
 streamlit-folium>=0.22
 pandas
 requests
+tzdata
