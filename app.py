@@ -561,9 +561,51 @@ ICON = {"walk": "🚶", "bus": "🚌", "mrt": "🚇", "yb": "🚲"}
 
 st.markdown("""
 <style>
-.block-container {padding-top: 2rem; max-width: 1280px;}
-.hero {border-radius: 14px; padding: 1.1rem 1.3rem; color: #fff;
-       background: linear-gradient(120deg, #0f766e 0%, #155e75 100%); margin-bottom: .2rem;}
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+html, body, [class*="css"], .stMarkdown, .stText, button, input, label {font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;}
+.block-container {padding-top: 1.6rem; max-width: 1280px;}
+/* 頁首 */
+.topbar {display: flex; align-items: center; gap: .9rem; margin-bottom: .9rem;}
+.logo {width: 3rem; height: 3rem; border-radius: 14px; display: flex; align-items: center; justify-content: center;
+       font-size: 1.6rem; background: linear-gradient(135deg, #14b8a6, #0e7490); box-shadow: 0 6px 16px rgba(14,116,144,.25);}
+.topbar h1 {font-size: 1.7rem; font-weight: 700; margin: 0; padding: 0; color: #12312f; line-height: 1.25;}
+.topbar .sub {color: #5b6670; font-size: .92rem; margin-top: .1rem;}
+.badge {display: inline-block; font-size: .75rem; padding: .1rem .55rem; border-radius: 999px; margin-left: .35rem;
+        background: #e6f4f1; color: #0f766e; font-weight: 500; vertical-align: middle;}
+/* 卡片外框 */
+[data-testid="stVerticalBlockBorderWrapper"] {border-radius: 14px !important; box-shadow: 0 1px 3px rgba(15,23,42,.06);}
+/* 權重條 */
+.wbar {display: flex; height: .55rem; border-radius: 999px; overflow: hidden; margin: .35rem 0 .3rem;}
+.wlab {display: flex; flex-wrap: wrap; gap: .3rem .9rem; font-size: .82rem; color: #475569;}
+.wlab i {display: inline-block; width: .6rem; height: .6rem; border-radius: 3px; margin-right: .3rem; vertical-align: baseline;}
+.crbox {display: inline-block; padding: .2rem .7rem; border-radius: 8px; font-weight: 600; font-size: .9rem;}
+/* 推薦卡 */
+.hero {border-radius: 18px; padding: 1.25rem 1.5rem; color: #fff; position: relative; overflow: hidden;
+       background: linear-gradient(120deg, #0f766e 0%, #155e75 100%); margin-bottom: .6rem;
+       box-shadow: 0 10px 24px rgba(15,118,110,.22); display: flex; gap: 1.2rem; align-items: center;}
+.hero::after {content: ""; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px;
+              border-radius: 50%; background: rgba(255,255,255,.07);}
+.hero .main {flex: 1 1 auto; min-width: 0;}
+.ring {flex: 0 0 auto; width: 92px; height: 92px; border-radius: 50%; display: flex; align-items: center; justify-content: center; z-index: 1;}
+.ring div {width: 72px; height: 72px; border-radius: 50%; background: #115e59; display: flex; flex-direction: column;
+           align-items: center; justify-content: center; font-weight: 700; font-size: 1.3rem; line-height: 1.1;}
+.ring small {font-size: .65rem; font-weight: 400; opacity: .8;}
+.hero.bad .ring div {background: #7c2d12;}
+/* 指標卡 */
+[data-testid="stMetric"] {background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: .7rem 1rem;
+                          box-shadow: 0 1px 3px rgba(15,23,42,.05);}
+[data-testid="stMetricLabel"] p {color: #5b6670; font-size: .85rem;}
+/* 方案清單 */
+[data-testid="stMain"] div[role="radiogroup"] > label {border: 1px solid #e2e8f0; border-radius: 12px; padding: .45rem .7rem; margin-bottom: .4rem;
+                                background: #fff; width: 100%; transition: border-color .15s, box-shadow .15s;}
+[data-testid="stMain"] div[role="radiogroup"] > label:hover {border-color: #5eead4;}
+[data-testid="stMain"] div[role="radiogroup"] > label:has(input:checked) {border-color: #0f766e; box-shadow: 0 0 0 2px rgba(15,118,110,.15); background: #f0fdfa;}
+/* 側欄 */
+[data-testid="stSidebar"] {background: linear-gradient(180deg, #ecf7f5 0%, #f6f8f9 40%);}
+[data-testid="stSidebar"] h2 {font-size: 1.05rem; color: #0f766e; margin-top: .4rem;}
+[data-testid="stSidebar"] h3 {font-size: .95rem;}
+.foot {text-align: center; color: #94a3b8; font-size: .8rem; margin-top: 1.5rem;}
+@media (max-width: 640px) {.hero {flex-direction: column; align-items: flex-start;} .topbar h1 {font-size: 1.35rem;}}
 .hero .tag {font-size: .85rem; opacity: .85; letter-spacing: .05em;}
 .hero .name {font-size: 1.9rem; font-weight: 700; line-height: 1.3;}
 .hero .why {font-size: 1rem; margin-top: .35rem; line-height: 1.6;}
@@ -592,6 +634,16 @@ def route_chips(alt, mins, solid=True):
     return '<span class="arrow">→</span>'.join(parts)
 
 
+CRIT_COLOR = ["#0f766e", "#f59e0b", "#3b82f6", "#a855f7", "#64748b"]   # 時間、費用、步行、轉乘、可靠度
+
+
+def weight_bar(w):
+    """把五個準則的權重畫成一條比例條，下面列出數值。"""
+    bar = "".join(f'<div style="width:{x * 100:.1f}%;background:{CRIT_COLOR[j]}"></div>' for j, x in enumerate(w) if x > 0)
+    lab = "".join(f'<span><i style="background:{CRIT_COLOR[j]}"></i>{n} {w[j]:.0%}</span>' for j, (_, n) in enumerate(CRIT))
+    return f'<div class="wbar">{bar}</div><div class="wlab">{lab}</div>'
+
+
 ss = st.session_state
 names = list(PLACES)
 if "o_sel" not in ss:
@@ -611,8 +663,14 @@ def swap():
     ss.o_sel, ss.d_sel = ss.d_sel, ss.o_sel
 
 
-st.title("🚏 智慧通勤決策支援系統")
-st.caption("比較步行、YouBike、捷運、公車和 YouBike 接捷運，依你的偏好和天氣排序，並說明推薦理由。範圍：台北市。")
+st.markdown("""
+<div class="topbar">
+  <div class="logo">🚏</div>
+  <div>
+    <h1>智慧通勤決策支援系統<span class="badge">台北市</span><span class="badge">SAW＋AHP</span></h1>
+    <div class="sub">比較步行、YouBike、捷運、公車和 YouBike 接捷運，依你的偏好和天氣排序，並說明推薦理由。</div>
+  </div>
+</div>""", unsafe_allow_html=True)
 
 # ---- 起訖點＋偏好 ----
 with st.container(border=True):
@@ -632,7 +690,6 @@ with st.container(border=True):
                 format_func=lambda k, a=a, b=b: ahp_label(a, b, k), key=f"ahp_{i}_{j}")
         mtx = ahp_matrix(choices)
         w, lam, cr = ahp_weights(mtx)
-        st.markdown("**AHP 權重：** " + "、".join(f"{CRIT[j][1]} {w[j]:.2f}" for j in range(len(CRIT))))
         if cr <= 0.1:
             st.success(f"一致性比率 CR = {cr:.3f}（≤ 0.1，前後回答一致，權重可以採用）")
         else:
@@ -646,6 +703,7 @@ with st.container(border=True):
         w = [x / (sum(raw) or 1) for x in raw]
     else:
         w = PRESET[mode]
+    st.markdown('<div style="font-size:.85rem;color:#5b6670;margin-top:.2rem">目前權重</div>' + weight_bar(w), unsafe_allow_html=True)
 if o == d:
     st.warning("起點和終點相同，請選擇不同的地點。")
     st.stop()
@@ -744,10 +802,14 @@ second = next((r for r in rank[1:] if r["ok"]), None)
 why = explain(rank)
 st.markdown(f"""
 <div class="hero{'' if best['ok'] else ' bad'}">
+  <div class="main">
   <div class="tag">{o} → {d}｜{mode}｜{ {"晴／多雲": "☀️", "小雨": "🌦️", "大雨": "🌧️"}[weather]} {weather}</div>
   <div class="name">{'推薦：' if best['ok'] else '目前沒有可行方案：'}{best['name']}</div>
   <div class="chips">{route_chips(alts[best['i']], best['mins'], solid=False)}</div>
   <div class="why">{why}</div>
+  </div>
+  <div class="ring" style="background:conic-gradient(#5eead4 {best['score'] * 360:.0f}deg, rgba(255,255,255,.18) 0)">
+    <div>{best['score']:.2f}<small>總分</small></div></div>
 </div>""", unsafe_allow_html=True)
 
 k1, k2, k3, k4 = st.columns(4)
@@ -756,6 +818,7 @@ k1.metric("時間", f"{best['T']} 分", dlt("T", "分"), delta_color="inverse")
 k2.metric("費用", f"NT${best['C']}", dlt("C", "元"), delta_color="inverse")
 k3.metric("步行", f"{best['W']} m", dlt("W", "m"), delta_color="inverse")
 k4.metric("可靠度", f"{best['R']:.0%}", None)
+st.write("")
 
 bad = [r["name"] for r in rank if not r["ok"]]
 low = [r["name"] for r in rank if r["ok"] and r["few"]]
@@ -865,3 +928,6 @@ with st.expander("📊 分數怎麼算：各準則貢獻、推薦穩定度與完
                f"捷運等車 {MRT_WAIT} 分鐘、每次轉乘加 {TRANSFER_MIN} 分鐘；公車趕不上時等下一班（{BUS_HEADWAY} 分鐘）；"
                f"YouBike 換捷運算一次轉乘，走到捷運站超過 {MIX_MIN_WALK} 公尺才產生混合方案。"
                "公車路線以道路距離估算，實際路線號碼需另查。")
+
+st.markdown('<div class="foot">決策支援系統期末專題・第 20 組｜地圖 © OpenStreetMap 貢獻者｜資料：TDX、中央氣象署（未設定金鑰時為模擬）</div>',
+            unsafe_allow_html=True)
