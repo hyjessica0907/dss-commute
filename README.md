@@ -1,6 +1,20 @@
 # 智慧通勤決策支援系統（Streamlit 版）
 
-## 執行步驟
+**線上版（點開就能用）：https://dss-commute.streamlit.app**
+
+DSS 期末專題第 20 組。輸入起點和終點（台北市，以大安區為主），系統比較步行、YouBike、捷運、公車和
+「YouBike＋捷運」混合方案，用 SAW 加權評分推薦最適合的通勤方式，並說明推薦理由和推薦穩定度。
+
+主要功能：
+- 五個準則：時間、費用、步行距離、轉乘次數、可靠度。
+- 權重：三種預設偏好、自訂滑桿，或 AHP 兩兩比較（含一致性比率 CR 檢驗）。
+- 天氣調整：中央氣象署即時天氣或手動選擇，下雨時步行和騎車變慢、YouBike 可靠度降低。
+- 情境測試：側欄可改 YouBike 車輛數、空位數、公車到站時間，或一鍵設定「起點沒車」。
+- 路線地圖與逐步走法。
+
+線上版沒有放 API 金鑰，所以 YouBike 和公車使用模擬資料、天氣用手動選擇。要接即時資料，請看下面「串接」兩節。
+
+## 在自己電腦執行
 1. 安裝 Python 3.10 以上。
 2. 在這個資料夾開終端機，安裝套件：
    pip install -r requirements.txt
@@ -66,6 +80,13 @@
 - 沒有金鑰時使用模擬資料。模擬數值依站點固定，同一個情境每次打開都一樣；按「重新抓取」會換一批。
 - 側欄可以手動修改車輛數、空位數和公車到站時間，用來做情境測試；「情境：起點沒車」會把 YouBike 起點設為 0 台車。
 - 公車到站目前是手動輸入或模擬；要串 TDX 公車 API，需要先填入實際的公車路線名稱與站牌。
+
+## 線上版（Streamlit Community Cloud）
+- 部署來源：GitHub repo hyjessica0907/dss-commute 的 main 分支，主檔 app.py。推新的程式到 main，線上版會自動更新。
+- 線上版要用即時資料時，到 share.streamlit.io 的 My apps，在這個 app 的選單選 Settings → Secrets，
+  貼上和 .streamlit/secrets.toml 一樣的內容（TDX_CLIENT_ID、TDX_CLIENT_SECRET、CWA_API_KEY），存檔後會自動重啟。
+  金鑰只放在 Secrets，不要寫進程式或推上 GitHub。
+- 免費方案的 app 一段時間沒人用會休眠，打開時按「Yes, get this app back up!」等一下就會醒來。
 
 ## 情境測試
    pip install pytest
