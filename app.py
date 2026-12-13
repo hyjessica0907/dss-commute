@@ -539,6 +539,17 @@ def latest_departure(arrive, minutes):
     return arrive - timedelta(minutes=minutes)
 
 
+# ---------- 情境比較 ----------
+def scenario_compare(alts, rt, w):
+    """同一組方案，換天氣、換偏好各算一次，回傳每個情境的推薦結果。"""
+    def top(rt_, w_):
+        r = evaluate(alts, dict(rt_), w_)
+        return r[0]
+    weather = [(wx, top({**rt, "weather": wx}, w)) for wx in WEATHER]
+    prefs = [(name, top(rt, pw)) for name, pw in PRESET.items()]
+    return weather, prefs
+
+
 def phrase(k, a, b):
     """a 比 b 好的地方。"""
     if k == "T":
@@ -688,8 +699,14 @@ def weight_bar(w):
 
 ss = st.session_state
 names = list(PLACES)
+MODES = [*PRESET, "自訂權重", "AHP 兩兩比較"]
 if "o_sel" not in ss:
-    ss.o_sel, ss.d_sel = "台北車站", "台北101"
+    # 網址可以帶起訖點和偏好（?o=政治大學&d=台北車站&mode=少走路），組員點開就是同一個情境
+    qp = st.query_params
+    qo, qd, qm = qp.get("o"), qp.get("d"), qp.get("mode")
+    ok = qo in PLACES and qd in PLACES and qo != qd
+    ss.o_sel, ss.d_sel = (qo, qd) if ok else ("台北車站", "台北101")
+    ss.mode_sel = qm if qm in MODES else "最省時間"
     ss.bikes, ss.docks, ss.eta = {}, {}, {}
     ss.updated = datetime.now()
     ss.round = 0  # 模擬資料的批次：同一批次內數值固定，方便重現情境測試
@@ -720,7 +737,7 @@ with st.container(border=True):
     o = c1.selectbox("📍 起點", names, key="o_sel")
     c2.button("⇄", on_click=swap, width="stretch", help="起點與終點對調")
     d = c3.selectbox("🏁 終點", names, key="d_sel")
-    mode = st.segmented_control("偏好模式", [*PRESET, "自訂權重", "AHP 兩兩比較"], default="最省時間", key="mode_sel") or "最省時間"
+    mode = st.segmented_control("偏好模式", MODES, key="mode_sel") or "最省時間"
     if mode == "AHP 兩兩比較":
         st.caption("每一題比較兩個準則，滑桿往哪邊拉，代表那個準則對你比較重要（1 同等、3 稍重要、5 頗重要、7 極重要、9 絕對重要）。")
         choices = {}
@@ -749,6 +766,7 @@ with st.container(border=True):
 if o == d:
     st.warning("起點和終點相同，請選擇不同的地點。")
     st.stop()
+st.query_params.update({"o": o, "d": d, "mode": mode})   # 網址跟著目前的選擇更新，可以直接複製分享
 
 # ---- 側欄：即時資料 ----
 with st.sidebar:
@@ -984,6 +1002,33 @@ with g2:
                        "公車等車時間是用現在的預估到站時間算的，時間差越久越不準，建議多留幾分鐘。")
         else:
             st.info("目前沒有可行方案，無法推算出發時間。")
+
+# ---- 情境比較 ----
+with st.container(border=True):
+    st.markdown("**情境比較：換個天氣或偏好，推薦會不會變？**")
+    wx_rows, pref_rows = scenario_compare(alts, rt, w)
+    tw, tp = st.tabs(["🌦️ 不同天氣", "⚖️ 不同偏好"])
+
+    def scen_table(rows, now_key, label):
+        df = pd.DataFrame([{label: ("▶ " if k == now_key else "") + k, "推薦": r["name"] if r["ok"] else "沒有可行方案",
+                            "分數": round(r["score"], 2), "時間(分)": r["T"], "費用(NT$)": r["C"], "步行(m)": r["W"]}
+                           for k, r in rows])
+        st.dataframe(df, hide_index=True, width="stretch",
+                     column_config={"分數": st.column_config.ProgressColumn("分數", min_value=0, max_value=1, format="%.2f")})
+        picks = {r["name"] for _, r in rows}
+        if len(picks) == 1:
+            st.caption(f"每個情境都推薦「{rows[0][1]['name']}」，這組起訖點的推薦很穩定。▶ 是目前的設定。")
+        else:
+            diff = [f"{k}推「{r['name']}」" for k, r in rows if r["name"] != best["name"]]
+            st.caption(f"目前推薦「{best['name']}」；" + "、".join(diff) + "。▶ 是目前的設定。")
+
+    with tw:
+        scen_table(wx_rows, weather, "天氣")
+        st.caption(f"用目前的偏好（{mode}）比較；YouBike 車位和公車到站時間相同。")
+    with tp:
+        scen_table(pref_rows, mode if mode in PRESET else None, "偏好")
+        st.caption(f"用目前的天氣（{weather}）比較三種預設偏好。")
+    st.caption("🔗 網址已記住起點、終點和偏好模式，直接複製瀏覽器上的網址傳給組員，打開就是同一個情境。")
 
 # ---- 分數怎麼算 ----
 with st.expander("📊 分數怎麼算：各準則貢獻、推薦穩定度與完整數據"):

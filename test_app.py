@@ -77,6 +77,17 @@ def test_rain_lowers_walking_and_youbike_scores():
     top = lambda d: max(d.values(), key=lambda r: r["score"])["name"]
     assert top(sun) == "YouBike" and top(rain) == "捷運"            # 大雨時推薦改成捷運
 
+def test_scenario_compare():
+    yb = {"m": "yb", "t": 8, "from": {"id": "a", "name": "A站"}, "to": {"id": "b", "name": "B站"}}
+    alts = [{"name": "步行", "seg": [{"m": "walk", "d": 1500}]},
+            {"name": "YouBike", "seg": [{"m": "walk", "d": 300}, yb, {"m": "walk", "d": 200}]},
+            {"name": "捷運", "seg": [{"m": "walk", "d": 250}, {"m": "mrt", "dist": 3000, "n": 0, "t": 9}, {"m": "walk", "d": 250}]}]
+    rt = {"bikes": {"a": 9}, "docks": {"b": 9}, "eta": {}, "weather": "晴／多雲"}
+    wx, prefs = M["scenario_compare"](alts, rt, M["PRESET"]["少走路"])
+    got = {k: r["name"] for k, r in wx}
+    assert list(got) == list(M["WEATHER"]) and got["晴／多雲"] == "YouBike" and got["大雨"] == "捷運"
+    assert [k for k, _ in prefs] == list(M["PRESET"]) and rt["weather"] == "晴／多雲"   # 不會改到原本的設定
+
 def test_mixed_routes():
     alts = {a["name"]: a for a in M["generate"]("政治大學", "台北車站", [])}
     assert "YouBike＋捷運" in alts and "捷運" in alts
@@ -171,6 +182,25 @@ def test_app_radar_and_departure():
     t = df.iloc[0]["路程(分)"]
     h, m_ = map(int, df.iloc[0]["最晚出發"].split(":"))
     assert (23 * 60 + 55 - t) % (24 * 60) == h * 60 + m_
+
+def test_app_scenario_tabs_and_share_url():
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.query_params["o"] = "政治大學"; at.query_params["d"] = "台北車站"; at.query_params["mode"] = "少走路"
+    at.run()
+    assert not at.exception
+    assert at.selectbox(key="o_sel").value == "政治大學" and at.selectbox(key="d_sel").value == "台北車站"
+    assert at.button_group(key="mode_sel").value == "少走路"
+    assert len(at.tabs) >= 2 and any("情境比較" in m.value for m in at.markdown)
+    tables = [d.value for d in at.dataframe]
+    assert any("天氣" in t.columns for t in tables) and any("偏好" in t.columns for t in tables)
+    at.selectbox(key="d_sel").set_value("臺灣大學").run()
+    assert at.query_params["d"] in ("臺灣大學", ["臺灣大學"])
+
+def test_app_bad_url_falls_back():
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.query_params["o"] = "不存在"; at.query_params["mode"] = "亂寫"
+    at.run()
+    assert not at.exception and at.selectbox(key="o_sel").value == "台北車站"
 
 def test_app_no_bike_scenario():
     at = run(o="臺灣師範大學", d="臺灣大學", press="情境：起點沒車")
